@@ -238,6 +238,30 @@ def test_dashboard_rows_are_typed() -> None:
     assert rows and set(rows[0]) == keys
 
 
+def test_browser_fields_match_dashboard_types() -> None:
+    import re
+    from pathlib import Path
+    from typing import get_type_hints
+
+    from uniprotptmpy.server.dashboard import DashboardRow, DashboardTaxon, DashboardXref
+
+    html = (Path(__file__).resolve().parents[1] / "docs" / "index.html").read_text(encoding="utf-8")
+    start = html.index("const MASS_CFG")
+    browser = html[start : html.index("// ---- end browser shell ----", start)]
+    row_fields = set(re.findall(r"\be\.(\w+)", browser)) - {"trim"}
+    mass_cfg = browser[: browser.index(";")]
+    row_fields.update(re.findall(r"""\b(?:mono|avg)\s*:\s*['"](\w+)['"]""", mass_cfg))
+    # The fetch response also uses r.
+    xref_fields = set(re.findall(r"\br\.(\w+)", browser)) - {"ok", "status", "json"}
+    taxon_fields = set(re.findall(r"\bt\.(\w+)", browser))
+
+    assert {"id", "name", "monoisotopic_mass"} <= row_fields
+    assert "tax_ids" in taxon_fields
+    assert row_fields <= get_type_hints(DashboardRow).keys()
+    assert xref_fields <= get_type_hints(DashboardXref).keys()
+    assert taxon_fields <= get_type_hints(DashboardTaxon).keys()
+
+
 def test_to_ptm_entry_survives_unparseable_cf() -> None:
     from dataclasses import replace
 
