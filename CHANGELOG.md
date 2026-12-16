@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Tests
+
+- Compare the hosted browser’s monoisotopic mass matches and ordering with `search_mass()`
+  in Da, including tolerance edges and ties (#103).
+
 ### Added
 
 - Server extra: `GET /api/search-mass` (`delta` required, `tolerance` in Da defaulting to 0.01 and
