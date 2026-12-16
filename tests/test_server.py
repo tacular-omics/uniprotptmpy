@@ -502,3 +502,100 @@ def test_dashboard_routes_keep_ignoring_unknown_query_parameters() -> None:
     with TestClient(app) as client:
         assert client.get("/", params={"utm_source": "newsletter"}).status_code == 200
         assert client.get("/data.json", params={"utm_source": "newsletter"}).status_code == 200
+
+
+# --- MCP tools reject unknown arguments, the same rule as the REST routes ---
+
+
+def _call_tool(client: TestClient, name: str, arguments: dict) -> dict[str, Any]:
+    _mcp(client, "initialize", _INIT_PARAMS)
+    return _mcp(client, "tools/call", {"name": name, "arguments": arguments}, req_id=2)["result"]
+
+
+@pytest.mark.parametrize(
+    ("arguments", "unknown"),
+    [
+        # Was isError=False with a 10 Da window: the tool has no unit, so ppm was ignored.
+        ({"delta": 79.9663, "unit": "ppm", "tolerance": 10}, "unknown argument 'unit'"),
+        # Was isError=False with the 0.01 Da default: the misspelling was ignored.
+        ({"delta": 79.9663, "tolernce": 0.001}, "unknown argument 'tolernce'"),
+        ({"delta": 79.9663, "unit": "ppm", "tolernce": 0.001}, "unknown arguments 'tolernce', 'unit'"),
+    ],
+)
+def test_mcp_search_mass_rejects_unknown_arguments(mcp_client: TestClient, arguments: dict, unknown: str) -> None:
+    result = _call_tool(mcp_client, "search_mass", arguments)
+    assert result["isError"] is True, result
+    text = result["content"][0]["text"]
+    assert unknown in text, text
+    assert "search_mass accepts: delta, limit, position, site, tolerance" in text, text
+
+
+def test_mcp_unknown_argument_rule_covers_every_tool(mcp_client: TestClient) -> None:
+    """The accepted names come from each tool's own inputSchema, so no tool is left out."""
+    _mcp(mcp_client, "initialize", _INIT_PARAMS)
+    tools = _mcp(mcp_client, "tools/list", req_id=2)["result"]["tools"]
+    assert {t["name"] for t in tools} >= {"get_by_id", "get_by_name", "search", "search_mass"}
+    for i, tool in enumerate(tools):
+        resp = _mcp(mcp_client, "tools/call", {"name": tool["name"], "arguments": {"bogus": 1}}, req_id=10 + i)
+        text = resp["result"]["content"][0]["text"]
+        assert resp["result"]["isError"] is True, (tool["name"], text)
+        assert f"unknown argument 'bogus'; {tool['name']} accepts: " in text, text
+
+
+def test_mcp_known_arguments_and_unknown_tool_are_unchanged(mcp_client: TestClient) -> None:
+    result = _call_tool(mcp_client, "search_mass", {"delta": 79.9663, "tolerance": 0.001, "site": "STY"})
+    assert result["isError"] is False
+    rows = result["structuredContent"]["result"]
+    assert [(r["id"], r["error"]) for r in rows] == [
+        (r[0], r[1]) for r in _expected_mass_rows(site="STY") if abs(r[1]) <= 0.001 + 1e-9
+    ]
+    unknown_tool = _call_tool(mcp_client, "no_such_tool", {"bogus": 1})
+    assert unknown_tool["isError"] is True
+    assert "unknown argument" not in unknown_tool["content"][0]["text"]
+
+
+# --- every 422 body matches the 422 schema /openapi.json declares ---
+
+# (path template in /openapi.json, request path, query) -> a real 422 of each kind.
+_UNPROCESSABLE_CASES = [
+    *[(p, p, {"bogus": "1"}) for p in ("/api/health", "/api/entries", "/api/search-mass")],
+    ("/api/entries/{id}", "/api/entries/PTM-0253", {"bogus": "1"}),
+    ("/api/entries/by-name/{name}", "/api/entries/by-name/Phosphoserine", {"bogus": "1"}),
+    ("/api/entries/by-site/{residue}", "/api/entries/by-site/S", {"bogus": "1"}),
+    ("/api/search", "/api/search", {"q": "x", "bogus": "1"}),
+    ("/api/entries/by-site/{residue}", "/api/entries/by-site/STY", {}),  # UniprotPtmError -> string
+    ("/api/search-mass", "/api/search-mass", {"delta": 79.9663, "site": "X9"}),  # UniprotPtmError -> string
+    ("/api/search-mass", "/api/search-mass", {"delta": 79.9663, "limit": 0}),  # FastAPI validation -> list
+    ("/api/search", "/api/search", {}),  # missing q -> list
+    ("/api/entries", "/api/entries", {"limit": 0}),  # out of bounds -> list
+]
+
+
+@pytest.mark.parametrize(("template", "path", "params"), _UNPROCESSABLE_CASES)
+def test_rest_422_body_matches_declared_openapi_schema(template: str, path: str, params: dict) -> None:
+    """A client generated from /openapi.json must be able to parse the 422 it actually gets.
+
+    Before this, the unknown-parameter and library-error 422s sent ``detail`` as a string
+    while the schema declared FastAPI's list-only ``HTTPValidationError``, and routes with no
+    parameters declared no 422 at all.
+    """
+    # jsonschema is a runtime requirement of mcp, which this module already needs.
+    from jsonschema import Draft202012Validator
+
+    with TestClient(app) as client:
+        spec = client.get("/openapi.json").json()
+        r = client.get(path, params=params)
+    assert r.status_code == 422, r.text
+    declared = spec["paths"][template]["get"]["responses"]
+    assert "422" in declared, f"{template} returns 422 but /openapi.json declares {sorted(declared)}"
+    schema = declared["422"]["content"]["application/json"]["schema"]
+    errors = list(Draft202012Validator({**schema, "components": spec["components"]}).iter_errors(r.json()))
+    assert not errors, (r.json(), [e.message for e in errors])
+
+
+def test_every_documented_api_route_declares_422() -> None:
+    with TestClient(app) as client:
+        spec = client.get("/openapi.json").json()
+    api = {p: ops for p, ops in spec["paths"].items() if p.startswith("/api/")}
+    assert len(api) == 7, sorted(api)
+    assert {p: "422" in ops["get"]["responses"] for p, ops in api.items()} == dict.fromkeys(api, True)
