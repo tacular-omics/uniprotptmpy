@@ -77,6 +77,26 @@ class MassMatch(PtmSummary):
     error: float = Field(description="Signed error in Da: the queried delta minus the entry's monoisotopic mass.")
 
 
+class ValidationErrorItem(BaseModel):
+    """One item of FastAPI's request-validation ``detail`` list."""
+
+    loc: list[str | int]
+    msg: str
+    type: str
+
+
+class UnprocessableResponse(BaseModel):
+    """The body of every 422 this API returns."""
+
+    detail: str | list[ValidationErrorItem] = Field(
+        description=(
+            "A message string when the request names an unknown query parameter or a value the library "
+            "rejects (an unknown site or position, a non-finite delta); a list of validation errors when a "
+            "parameter is missing, has the wrong type or is out of bounds."
+        ),
+    )
+
+
 class HealthResponse(BaseModel):
     ok: bool
     package: str

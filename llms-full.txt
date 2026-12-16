@@ -321,7 +321,13 @@ The ASGI app is `uniprotptmpy.server.app:app` (also importable as
 | `POST /mcp` | MCP endpoint (below) |
 | `GET /docs`, `GET /redoc`, `GET /openapi.json` | OpenAPI docs |
 
-Invalid query parameters return 422. JSON `PtmEntry` has every dataclass field plus
+Every `/api/*` route answers 422 for a query parameter it does not declare, naming it and
+listing the ones it accepts (`{"detail": "unknown query parameter 'unit'; /api/search-mass
+accepts: delta, limit, position, site, tolerance"}`), so a misspelled or unsupported parameter
+is never silently ignored. `detail` is that kind of message string for an unknown parameter or
+a value the library rejects (unknown site or position, non-finite `delta`), and FastAPI's list
+of `{loc, msg, type}` errors for a missing, mistyped or out-of-range one; `/openapi.json`
+declares both shapes. `/` and `/data.json` ignore extra parameters. JSON `PtmEntry` has every dataclass field plus
 `accession`, `proforma_formula`, `dict_composition` and `references` (the DR lines as
 `{type, accession, value}`, the psimodpy/unimodpy shape); `feature_type` is a string;
 `taxonomic_ranges` and `cross_references` are lists of objects. `PtmSummary` is
@@ -354,7 +360,9 @@ Tools (each declares an `outputSchema`; results are in `structuredContent`):
 | `search` | `query: str`, `limit: int = 25` | list of `PtmSummary` |
 | `search_mass` | `delta: float`, `tolerance: float = 0.01` (Da, >= 0), `site: str \| None`, `position: str \| None`, `limit: int = 25` (1-500) | list of `MassMatch` (`PtmSummary` + signed `error` = `delta` - mass), closest first; an unknown site or position is a tool error |
 
-A miss returns `{"result": null}`, not an error. Typical flow: `search`, then
+An argument a tool does not declare is a tool error naming it and listing the accepted ones
+(`unknown argument 'unit'; search_mass accepts: delta, limit, position, site, tolerance`); it is
+never silently ignored. A miss returns `{"result": null}`, not an error. Typical flow: `search`, then
 `get_by_id` on a returned `id`.
 
 The module-level MCPServer is `uniprotptmpy.server.app.mcp`; the HTTP handler builds a

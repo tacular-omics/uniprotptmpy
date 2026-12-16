@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, Response
@@ -27,6 +27,7 @@ from uniprotptmpy.server.models import (
     SearchMassResponse,
     SearchResponse,
     SiteResponse,
+    UnprocessableResponse,
     to_mass_match,
     to_ptm_entry,
     to_ptm_summary,
@@ -63,8 +64,30 @@ _DASHBOARD_HTML = _load_dashboard_html()
 # ---------------------------------------------------------------------------
 
 
+class _StrictArgumentsMCPServer(MCPServer):
+    """An ``MCPServer`` whose tools reject an argument they do not declare.
+
+    The SDK's argument model ignores extra keys and offers no setting to forbid them, so a
+    caller sending ``{"delta": 79.966, "tolerance": 10, "unit": "ppm"}`` got a 10 Da search
+    and no hint. This is the same rule the REST routes apply to query parameters. The
+    accepted names are read from the tool's own advertised ``inputSchema``, so a tool added
+    later is covered without touching this class.
+    """
+
+    async def call_tool(self, name: str, arguments: dict[str, Any], context: Any = None) -> Any:
+        tool = next((t for t in await self.list_tools() if t.name == name), None)
+        if tool is not None:
+            accepted = set(tool.input_schema.get("properties", {}))
+            unknown = sorted(set(arguments) - accepted)
+            if unknown:
+                names = ", ".join(repr(n) for n in unknown)
+                allowed = ", ".join(sorted(accepted)) if accepted else "no arguments"
+                raise ToolError(f"unknown argument{'s' if len(unknown) > 1 else ''} {names}; {name} accepts: {allowed}")
+        return await super().call_tool(name, arguments, context)
+
+
 def _build_mcp() -> MCPServer:
-    mcp = MCPServer(
+    mcp = _StrictArgumentsMCPServer(
         _PACKAGE,
         instructions="Query the UniProt PTM controlled vocabulary.",
     )
@@ -186,6 +209,11 @@ app = FastAPI(
     description="REST + MCP interface to the UniProt PTM controlled vocabulary.",
     version=uniprotptmpy.__version__,
     dependencies=[Depends(_reject_unknown_query_params)],
+    # Declared app-wide because every API route can answer 422: the unknown-parameter check
+    # and the UniprotPtmError mapping send ``detail`` as a string, FastAPI's own validation
+    # sends a list. FastAPI's default declaration covers only the list, and only on routes
+    # that take parameters. The dashboard routes are excluded from the schema.
+    responses={422: {"model": UnprocessableResponse, "description": "Unprocessable request"}},
 )
 
 

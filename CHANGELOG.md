@@ -30,6 +30,16 @@
   letters ...`), matching what `GET /api/search-mass` already returns as a 422 `detail`. The
   argument bounds the SDK validates (`limit`, `tolerance`) already named the field and are
   unchanged.
+- The MCP tools now answer an argument they do not declare with a tool error naming it and
+  listing the accepted ones, the same rule as the REST routes. The SDK silently dropped unknown
+  arguments, so `search_mass` with `{"delta": 79.966, "unit": "ppm", "tolerance": 10}` searched a
+  10 Da window and a misspelled `tolernce` used the 0.01 default, both without an error. **Who sees
+  a difference:** an MCP client that has been sending an argument a tool never read now gets an
+  error result instead of a silently different one.
+- `/openapi.json` now declares the 422 every `/api/*` route can return: `detail` is a string
+  (unknown query parameter, or a value the library rejects) or FastAPI's list of validation
+  errors. It declared only the list, and declared no 422 at all on routes without parameters,
+  so a client generated from the schema could not parse the string bodies. No body changed.
 - `uniprotptmpy.server`'s module docstring listed only the five routes that predate #76; it now
   also lists `GET /api/entries/by-site/{residue}` and `GET /api/search-mass`.
 
