@@ -5,7 +5,9 @@
 ### Tests
 
 - Compare the hosted browser’s monoisotopic mass matches and ordering with `search_mass()`
-  in Da, including tolerance edges and ties (#103).
+  in Da, including tolerance edges and ties (#103). Thanks @hunkyukang.
+- Fail when the hosted browser reads a field that the `/data.json` payload no longer has,
+  including nested fields of cross-references and taxonomic ranges (#104). Thanks @hunkyukang.
 
 ### Added
 
@@ -16,7 +18,7 @@
   server gains a `search_mass` tool with the same arguments and bounds and an `outputSchema`.
   An unknown site or position, a negative tolerance and a non-finite `delta` return 422.
   `/api/search` also accepts `offset` (default 0), so a client can page past the first 500
-  results. The five existing routes and three existing tools are unchanged (#76).
+  results. The five existing routes and three existing tools are unchanged (#76). Thanks @ritanjay.
 
 ### Fixed
 
