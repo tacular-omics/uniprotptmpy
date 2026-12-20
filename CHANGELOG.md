@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.4.0] (2026-12-19)
+
 ### Tests
 
 - Compare the hosted browser’s monoisotopic mass matches and ordering with `search_mass()`
