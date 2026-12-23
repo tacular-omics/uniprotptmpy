@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- `PtmEntry.keywords`: a `KW` line that lists several keywords, such as
+  `Glycoprotein; Hydroxylation.`, was kept as one keyword. Each keyword is now its own value,
+  so `"Phosphoprotein" in entry.keywords` finds all 40 entries instead of 17. This changes the
+  `keywords` of 54 entries, also in the server responses, the `write_tsv` output and the
+  bundled `data/ptmlist.tsv`. `write_ptmlist` still writes an entry's keywords on one `KW` line.
+
 ## [1.4.0] (2026-12-19)
 
 ### Tests

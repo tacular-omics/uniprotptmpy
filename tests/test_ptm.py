@@ -254,6 +254,14 @@ def test_multiple_keywords(db: PtmDatabase) -> None:
     assert len(e.keywords) == 2
 
 
+def test_keywords_on_one_line_are_split(db: PtmDatabase) -> None:
+    # KW   D-amino acid; Hydroxylation; Methylation.
+    e = db.get_by_id("PTM-0695")
+    assert e is not None
+    assert e.keywords == ("D-amino acid", "Hydroxylation", "Methylation")
+    assert not [kw for entry in db for kw in entry.keywords if ";" in kw]
+
+
 def test_cross_references_databases(db: PtmDatabase) -> None:
     e = db.get_by_id("PTM-0450")
     assert e is not None
