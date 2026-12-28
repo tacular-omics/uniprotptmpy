@@ -39,8 +39,8 @@ def _write_entry(fh, entry: PtmEntry) -> None:
         fh.write(_fmt_line("LC", entry.cellular_location + "."))
     for tr in entry.taxonomic_ranges:
         fh.write(_fmt_line("TR", _format_tr(tr) + "."))
-    for kw in entry.keywords:
-        fh.write(_fmt_line("KW", kw + "."))
+    if entry.keywords:
+        fh.write(_fmt_line("KW", "; ".join(entry.keywords) + "."))
     for xr in entry.cross_references:
         fh.write(_fmt_line("DR", f"{xr.database}; {xr.accession}."))
     fh.write("//\n")

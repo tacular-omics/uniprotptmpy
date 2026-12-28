@@ -136,7 +136,8 @@ def _build_entry(fields: dict, start_line: int, path: Path) -> PtmEntry | None:
         average_mass=_float(fields, "MA", where),
         cellular_location=_strip_period(fields["LC"]) if "LC" in fields else None,
         taxonomic_ranges=tuple(_parse_tr(v) for v in fields.get("TR", [])),
-        keywords=tuple(_strip_period(v) for v in fields.get("KW", [])),
+        # One KW line may list several keywords: "Glycoprotein; Hydroxylation."
+        keywords=tuple(kw for v in fields.get("KW", []) for kw in _strip_period(v).split("; ")),
         cross_references=tuple(_parse_dr(v) for v in fields.get("DR", [])),
     )
 

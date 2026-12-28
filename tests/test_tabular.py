@@ -244,7 +244,7 @@ def test_exported_multivalue_parts_equal_parsed_parts(db: PtmDatabase, tmp_path)
 
     The separator is only correct while no value contains it. ``test_bundled_tsv_...`` catches a
     stale artifact but not that, because a value carrying ``" | "`` would shred identically on
-    both sides. This counts instead: 1021 taxonomic-range parts and 558 keyword parts in the
+    both sides. This counts instead: 1021 taxonomic-range parts and 613 keyword parts in the
     bundled 2026_03 release, and a value containing the separator makes the export yield more
     than the parser did. Asserted against the parsed total rather than against a number written
     down here, so a UniProt update moves both sides and this does not go stale. Asked for by
@@ -289,7 +289,7 @@ def test_no_column_outside_the_joined_set_carries_the_separator(db: PtmDatabase,
     """The field-level set above, checked against a real export rather than against the source.
 
     A subset and not an equality: in the bundled release 197 entries have more than one
-    taxonomic range but only 1 has more than one keyword, so equality would fail the day a
+    taxonomic range and 55 have more than one keyword, but equality would fail the day a
     UniProt update left every entry with a single keyword, which is not a defect. What is a
     defect is any other column carrying the separator, and that is what this forbids.
     """
